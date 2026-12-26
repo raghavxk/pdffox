@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'src/index.html'),
         viewer: resolve(__dirname, 'src/viewer/pdf.html'),
+        epub: resolve(__dirname, 'src/viewer/epub.html'),
       },
     },
   },

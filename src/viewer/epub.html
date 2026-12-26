@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pdffox — EPUB Reader</title>
+    <link rel="icon" type="image/svg+xml" href="../icons/icon.svg" />
+    <link rel="stylesheet" href="./epub.css" />
+  </head>
+  <body>
+    <div class="top-progress" aria-hidden="true">
+      <div id="top-progress-fill" class="top-progress-fill"></div>
+    </div>
+
+    <header id="toolbar" class="toolbar">
+      <div class="toolbar-left">
+        <button id="back-library" class="tb-btn" type="button" title="Back to Library">
+          ← Library
+        </button>
+        <button id="toggle-outline" class="tb-btn" type="button" title="Table of Contents">
+          TOC
+        </button>
+        <span id="book-title" class="book-title">Loading...</span>
+      </div>
+
+      <div class="toolbar-center">
+        <button id="prev-page" class="tb-btn" type="button" title="Previous Page (p)">‹</button>
+        <span id="progress-label" class="progress-label">0%</span>
+        <button id="next-page" class="tb-btn" type="button" title="Next Page (n)">›</button>
+      </div>
+
+      <div class="toolbar-right">
+        <button id="font-dec" class="tb-btn" type="button" title="Decrease font size (-)">A−</button>
+        <span id="font-label" class="font-label">100%</span>
+        <button id="font-inc" class="tb-btn" type="button" title="Increase font size (+)">A+</button>
+        <button id="toggle-night" class="tb-btn" type="button" title="Toggle Dark Reader">
+          Night
+        </button>
+        <button id="toggle-done" class="tb-btn" type="button">Done</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside id="outline-sidebar" class="outline-sidebar hidden">
+        <div class="outline-header">Table of Contents</div>
+        <div id="outline-list" class="outline-list"></div>
+      </aside>
+
+      <div class="epub-stage">
+        <button id="edge-prev" class="edge-nav edge-prev" type="button" aria-label="Previous page">
+          ‹
+        </button>
+        <div id="epub-viewer" class="epub-viewer"></div>
+        <button id="edge-next" class="edge-nav edge-next" type="button" aria-label="Next page">
+          ›
+        </button>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box hidden"></div>
+
+    <script type="module" src="./epub.ts"></script>
+  </body>
+</html>

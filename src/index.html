@@ -23,8 +23,14 @@
           <input id="folder-input" type="file" webkitdirectory multiple hidden />
         </label>
         <label class="btn btn-secondary">
-          + PDFs
-          <input id="files-input" type="file" accept=".pdf,application/pdf" multiple hidden />
+          + Files
+          <input
+            id="files-input"
+            type="file"
+            accept=".pdf,.epub,application/pdf,application/epub+zip"
+            multiple
+            hidden
+          />
         </label>
         <button id="export-btn" class="btn btn-ghost" type="button" title="Export reading progress JSON">
           Export
@@ -85,8 +91,8 @@
         <div id="empty-state" class="empty-state hidden">
           <h2>No books in library</h2>
           <p>
-            Click <strong>+ Folder</strong> to ingest your PDF directory, or drop PDF files anywhere
-            on this page.
+            Click <strong>+ Folder</strong> to ingest your PDF/EPUB directory, or drop files
+            anywhere on this page.
           </p>
           <p class="hint">
             Re-importing skips existing SHA-256 hashes and keeps your reading positions intact.
@@ -102,7 +108,7 @@
     </div>
 
     <div id="drop-overlay" class="drop-overlay hidden">
-      <div class="drop-box">Drop PDFs to add to pdffox</div>
+      <div class="drop-box">Drop PDFs or EPUBs to add to pdffox</div>
     </div>
 
     <script type="module" src="./library/library.ts"></script>

@@ -6,7 +6,7 @@ import {
   getReaderUrl,
   getStorageUsage,
   importProgressJson,
-  ingestPdfFiles,
+  ingestBookFiles,
   purgeAllStorage,
   updateBookProgress,
 } from '../storage/library';
@@ -172,7 +172,10 @@ function render(): void {
     title.className = 'row-title';
     title.textContent = book.title;
     title.title = book.fileName;
-    main.append(dot, title);
+    const fmt = document.createElement('span');
+    fmt.className = 'fmt-pill';
+    fmt.textContent = book.format;
+    main.append(dot, title, fmt);
 
     const prog = document.createElement('div');
     prog.className = 'row-progress';
@@ -185,6 +188,8 @@ function render(): void {
     const progText = document.createElement('span');
     if (book.format === 'pdf' && isPdfLocation(book.location) && book.totalPages > 0) {
       progText.textContent = `${book.location.page}/${book.totalPages} (${pct}%)`;
+    } else if (book.format === 'epub' && !isPdfLocation(book.location) && book.location.cfi) {
+      progText.textContent = `${pct}%`;
     } else {
       progText.textContent = book.status === 'finished' ? '100%' : '—';
     }
@@ -274,8 +279,8 @@ async function requestPersistence(silentIfDenied = false): Promise<void> {
 async function handleFiles(files: FileList | File[]): Promise<void> {
   if (!files || files.length === 0) return;
   void requestPersistence(true);
-  showBanner('Scanning and hashing PDFs...');
-  const res = await ingestPdfFiles(files, (done, total, fileName) => {
+  showBanner('Scanning and hashing books...');
+  const res = await ingestBookFiles(files, (done, total, fileName) => {
     showBanner(`Importing ${done}/${total}: ${fileName}`);
   });
   await refresh();

@@ -373,6 +373,17 @@ body {
   text-overflow: ellipsis;
 }
 
+.fmt-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 1px 4px;
+  flex-shrink: 0;
+}
+
 .row-progress {
   display: flex;
   align-items: center;

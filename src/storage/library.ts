@@ -35,6 +35,14 @@ export function isPdfFile(file: File): boolean {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 }
 
+export function isEpubFile(file: File): boolean {
+  return file.type === 'application/epub+zip' || /\.epub$/i.test(file.name);
+}
+
+export function isSupportedBookFile(file: File): boolean {
+  return isPdfFile(file) || isEpubFile(file);
+}
+
 export async function getAllBooks(): Promise<BookRecord[]> {
   const map = readBooksMap();
   return Object.values(map).sort((a, b) => {
@@ -78,20 +86,20 @@ export interface IngestResult {
   failed: number;
 }
 
-export async function ingestPdfFiles(
+export async function ingestBookFiles(
   files: FileList | File[],
   onProgress?: (done: number, total: number, fileName: string) => void
 ): Promise<IngestResult> {
-  const pdfs = Array.from(files).filter(isPdfFile);
+  const supported = Array.from(files).filter(isSupportedBookFile);
   const result: IngestResult = { added: 0, skipped: 0, failed: 0 };
-  if (pdfs.length === 0) return result;
+  if (supported.length === 0) return result;
 
   const map = readBooksMap();
   const now = Date.now();
 
-  for (let i = 0; i < pdfs.length; i++) {
-    const file = pdfs[i];
-    onProgress?.(i + 1, pdfs.length, file.name);
+  for (let i = 0; i < supported.length; i++) {
+    const file = supported[i];
+    onProgress?.(i + 1, supported.length, file.name);
     try {
       const id = await hashFile(file);
       const existing = map[id];
@@ -105,19 +113,23 @@ export async function ingestPdfFiles(
       await saveBookFile(id, file);
 
       if (!existing) {
+        const format = isEpubFile(file) ? 'epub' : 'pdf';
         map[id] = {
           id,
-          format: 'pdf',
+          format,
           title: titleFromFileName(file.name),
           fileName: file.name,
           fileSize: file.size,
           totalPages: 0,
           status: 'queued',
-          location: {
-            page: 1,
-            scrollTop: 0,
-            zoom: 'page-width',
-          },
+          location:
+            format === 'epub'
+              ? { cfi: '', percentage: 0 }
+              : {
+                  page: 1,
+                  scrollTop: 0,
+                  zoom: 'page-width',
+                },
           addedAt: now,
           lastReadAt: 0,
         };
