@@ -8,10 +8,14 @@
     <link rel="stylesheet" href="./pdf.css" />
   </head>
   <body>
-    <header class="toolbar">
+    <div class="top-progress" aria-hidden="true">
+      <div id="top-progress-fill" class="top-progress-fill"></div>
+    </div>
+
+    <header id="toolbar" class="toolbar">
       <div class="toolbar-left">
         <button id="back-library" class="tb-btn" type="button" title="Back to Library">
-          Library
+          ← Library
         </button>
         <button id="toggle-outline" class="tb-btn" type="button" title="Table of Contents">
           TOC
@@ -20,16 +24,16 @@
       </div>
 
       <div class="toolbar-center">
-        <button id="prev-page" class="tb-btn" type="button" title="Previous Page">‹</button>
+        <button id="prev-page" class="tb-btn" type="button" title="Previous Page (p)">‹</button>
         <div class="page-jump">
           <input id="page-input" type="number" min="1" value="1" />
           <span id="page-total">/ 0</span>
         </div>
-        <button id="next-page" class="tb-btn" type="button" title="Next Page">›</button>
+        <button id="next-page" class="tb-btn" type="button" title="Next Page (n)">›</button>
       </div>
 
       <div class="toolbar-right">
-        <button id="zoom-out" class="tb-btn" type="button" title="Zoom Out">−</button>
+        <button id="zoom-out" class="tb-btn" type="button" title="Zoom Out (-)">−</button>
         <select id="zoom-select" class="zoom-select" title="Zoom">
           <option value="page-width">Fit Width</option>
           <option value="page-fit">Fit Page</option>
@@ -40,10 +44,31 @@
           <option value="1.5">150%</option>
           <option value="2">200%</option>
         </select>
-        <button id="zoom-in" class="tb-btn" type="button" title="Zoom In">+</button>
-        <button id="toggle-done" class="tb-btn" type="button">Mark Done</button>
+        <button id="zoom-in" class="tb-btn" type="button" title="Zoom In (+)">+</button>
+        <button id="toggle-find" class="tb-btn" type="button" title="Find in PDF (Cmd/Ctrl+F)">
+          Find
+        </button>
+        <button id="toggle-night" class="tb-btn" type="button" title="Toggle Dark Pages">
+          Night
+        </button>
+        <button id="toggle-done" class="tb-btn" type="button">Done</button>
       </div>
     </header>
+
+    <div id="find-bar" class="find-bar hidden">
+      <input
+        id="find-input"
+        type="search"
+        placeholder="Find in PDF..."
+        autocomplete="off"
+      />
+      <span id="find-count" class="find-count"></span>
+      <button id="find-prev" class="tb-btn" type="button" title="Previous match (Shift+Enter)">
+        ↑
+      </button>
+      <button id="find-next" class="tb-btn" type="button" title="Next match (Enter)">↓</button>
+      <button id="find-close" class="tb-btn" type="button" title="Close (Esc)">×</button>
+    </div>
 
     <div class="workspace">
       <aside id="outline-sidebar" class="outline-sidebar hidden">

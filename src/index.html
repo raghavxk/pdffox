@@ -11,59 +11,95 @@
     <header class="topbar">
       <div class="brand">
         <img src="./icons/icon.svg" alt="" class="logo" />
-        <h1>pdffox</h1>
-        <span class="subtitle">Local Library</span>
+        <span class="brand-name">pdffox</span>
+        <span class="divider">/</span>
+        <span class="subtitle">library</span>
       </div>
 
       <div class="actions">
         <button id="persist-btn" class="btn btn-ghost hidden" type="button"></button>
         <label class="btn btn-primary">
-          Import Folder
+          + Folder
           <input id="folder-input" type="file" webkitdirectory multiple hidden />
         </label>
         <label class="btn btn-secondary">
-          Import PDFs
+          + PDFs
           <input id="files-input" type="file" accept=".pdf,application/pdf" multiple hidden />
         </label>
         <button id="export-btn" class="btn btn-ghost" type="button" title="Export reading progress JSON">
-          Export State
+          Export
         </button>
         <label class="btn btn-ghost" title="Restore reading progress JSON">
-          Import State
+          Import
           <input id="import-state-input" type="file" accept=".json,application/json" hidden />
         </label>
         <button id="purge-btn" class="btn btn-danger-ghost" type="button" title="Delete all cached PDFs from browser storage">
-          Purge Storage
+          Purge
         </button>
       </div>
     </header>
 
-    <section class="toolbar">
-      <div class="filters" role="tablist">
-        <button class="filter-btn active" data-filter="all" type="button">All</button>
-        <button class="filter-btn" data-filter="reading" type="button">Reading</button>
-        <button class="filter-btn" data-filter="queued" type="button">Queued</button>
-        <button class="filter-btn" data-filter="finished" type="button">Finished</button>
-      </div>
-      <input id="search" class="search" type="search" placeholder="Search title or filename..." />
-    </section>
+    <div class="shell">
+      <section id="continue-section" class="continue-banner hidden"></section>
 
-    <div id="status-banner" class="status-banner hidden"></div>
+      <section class="toolbar">
+        <div class="filters" role="tablist">
+          <button class="filter-btn active" data-filter="all" type="button">
+            All <span class="count" data-count="all">0</span>
+          </button>
+          <button class="filter-btn" data-filter="reading" type="button">
+            Reading <span class="count" data-count="reading">0</span>
+          </button>
+          <button class="filter-btn" data-filter="queued" type="button">
+            Queued <span class="count" data-count="queued">0</span>
+          </button>
+          <button class="filter-btn" data-filter="finished" type="button">
+            Finished <span class="count" data-count="finished">0</span>
+          </button>
+        </div>
 
-    <main class="main">
-      <div id="grid" class="grid"></div>
-      <div id="empty-state" class="empty-state hidden">
-        <h2>Your library is empty</h2>
-        <p>
-          Click <strong>Import Folder</strong> to sync your PDF directory into browser storage, or
-          drag and drop PDFs anywhere on this page.
-        </p>
-        <p class="hint">
-          Re-importing the same folder later skips existing books (by SHA-256) and keeps your
-          reading positions intact.
-        </p>
-      </div>
-    </main>
+        <div class="search-box">
+          <input
+            id="search"
+            class="search"
+            type="search"
+            placeholder="Filter books..."
+            autocomplete="off"
+          />
+          <kbd class="kbd-hint">/</kbd>
+        </div>
+      </section>
+
+      <div id="status-banner" class="status-banner hidden"></div>
+
+      <main class="main">
+        <div id="list-header" class="list-header hidden">
+          <span>Book</span>
+          <span class="col-progress">Progress</span>
+          <span class="col-size">Size</span>
+          <span class="col-time">Last Read</span>
+          <span class="col-actions"></span>
+        </div>
+        <div id="grid" class="book-list"></div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <h2>No books in library</h2>
+          <p>
+            Click <strong>+ Folder</strong> to ingest your PDF directory, or drop PDF files anywhere
+            on this page.
+          </p>
+          <p class="hint">
+            Re-importing skips existing SHA-256 hashes and keeps your reading positions intact.
+          </p>
+        </div>
+      </main>
+
+      <footer class="kbd-footer">
+        <span><kbd>j</kbd> / <kbd>k</kbd> or <kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>Enter</kbd> open</span>
+        <span><kbd>/</kbd> or <kbd>⌘K</kbd> search</span>
+      </footer>
+    </div>
 
     <div id="drop-overlay" class="drop-overlay hidden">
       <div class="drop-box">Drop PDFs to add to pdffox</div>

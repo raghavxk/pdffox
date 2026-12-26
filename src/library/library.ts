@@ -13,6 +13,8 @@ import {
 import { BookRecord, ReadingStatus, computeProgressPercent, isPdfLocation } from '../types/book';
 
 const gridEl = document.getElementById('grid') as HTMLElement;
+const listHeaderEl = document.getElementById('list-header') as HTMLElement;
+const continueEl = document.getElementById('continue-section') as HTMLElement;
 const emptyEl = document.getElementById('empty-state') as HTMLElement;
 const searchEl = document.getElementById('search') as HTMLInputElement;
 const bannerEl = document.getElementById('status-banner') as HTMLElement;
@@ -27,7 +29,9 @@ const purgeBtn = document.getElementById('purge-btn') as HTMLButtonElement;
 const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
 
 let books: BookRecord[] = [];
+let filteredBooks: BookRecord[] = [];
 let activeFilter: 'all' | ReadingStatus = 'all';
+let selectedIndex = -1;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -35,9 +39,9 @@ function formatBytes(bytes: number): string {
 }
 
 function formatRelativeTime(ts: number): string {
-  if (!ts) return 'Never opened';
+  if (!ts) return '—';
   const diffSec = Math.floor((Date.now() - ts) / 1000);
-  if (diffSec < 60) return 'Just now';
+  if (diffSec < 60) return 'now';
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
   return `${Math.floor(diffSec / 86400)}d ago`;
@@ -55,9 +59,78 @@ function showBanner(msg: string, autoHideMs = 0): void {
   }
 }
 
+function updateCounts(): void {
+  const counts = {
+    all: books.length,
+    reading: books.filter((b) => b.status === 'reading').length,
+    queued: books.filter((b) => b.status === 'queued').length,
+    finished: books.filter((b) => b.status === 'finished').length,
+  };
+  for (const [key, val] of Object.entries(counts)) {
+    const el = document.querySelector(`[data-count="${key}"]`);
+    if (el) el.textContent = String(val);
+  }
+}
+
+function renderContinueBanner(): void {
+  const recent = books.find((b) => b.status === 'reading' && b.lastReadAt > 0);
+  if (!recent) {
+    continueEl.classList.add('hidden');
+    continueEl.innerHTML = '';
+    return;
+  }
+
+  const pct = computeProgressPercent(recent);
+  const pageText =
+    recent.format === 'pdf' && isPdfLocation(recent.location) && recent.totalPages > 0
+      ? `p. ${recent.location.page}/${recent.totalPages} · ${pct}%`
+      : `${pct}%`;
+
+  continueEl.classList.remove('hidden');
+  continueEl.innerHTML = '';
+
+  const left = document.createElement('div');
+  left.className = 'continue-left';
+  const label = document.createElement('span');
+  label.className = 'continue-label';
+  label.textContent = `Continue Reading · ${formatRelativeTime(recent.lastReadAt)}`;
+  const title = document.createElement('span');
+  title.className = 'continue-title';
+  title.textContent = recent.title;
+  left.append(label, title);
+
+  const right = document.createElement('div');
+  right.className = 'continue-right';
+  const stats = document.createElement('span');
+  stats.className = 'continue-stats';
+  stats.textContent = pageText;
+  const resumeBtn = document.createElement('span');
+  resumeBtn.className = 'btn btn-primary';
+  resumeBtn.textContent = 'Resume →';
+  right.append(stats, resumeBtn);
+
+  continueEl.append(left, right);
+  continueEl.onclick = () => {
+    window.open(getReaderUrl(recent), '_blank');
+  };
+}
+
+function updateSelectionUi(): void {
+  const rows = gridEl.querySelectorAll<HTMLElement>('.book-row');
+  rows.forEach((row, idx) => {
+    row.classList.toggle('selected', idx === selectedIndex);
+  });
+  if (selectedIndex >= 0 && rows[selectedIndex]) {
+    rows[selectedIndex].scrollIntoView({ block: 'nearest' });
+  }
+}
+
 function render(): void {
+  updateCounts();
+  renderContinueBanner();
+
   const q = searchEl.value.trim().toLowerCase();
-  const filtered = books.filter((b) => {
+  filteredBooks = books.filter((b) => {
     if (activeFilter !== 'all' && b.status !== activeFilter) return false;
     if (q && !b.title.toLowerCase().includes(q) && !b.fileName.toLowerCase().includes(q)) {
       return false;
@@ -65,75 +138,74 @@ function render(): void {
     return true;
   });
 
+  if (selectedIndex >= filteredBooks.length) {
+    selectedIndex = filteredBooks.length - 1;
+  }
+
   gridEl.innerHTML = '';
   emptyEl.classList.toggle('hidden', books.length > 0);
+  listHeaderEl.classList.toggle('hidden', filteredBooks.length === 0);
 
-  if (books.length > 0 && filtered.length === 0) {
+  if (books.length > 0 && filteredBooks.length === 0) {
     const noMatch = document.createElement('p');
-    noMatch.style.color = '#a1a1aa';
+    noMatch.style.color = '#71717a';
+    noMatch.style.padding = '20px 12px';
     noMatch.textContent = 'No books match the current filter.';
     gridEl.appendChild(noMatch);
     return;
   }
 
-  for (const book of filtered) {
+  filteredBooks.forEach((book, idx) => {
     const pct = computeProgressPercent(book);
-    const card = document.createElement('article');
-    card.className = 'card';
-
-    const top = document.createElement('div');
-    top.className = 'card-top';
-    top.addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = `book-row${idx === selectedIndex ? ' selected' : ''}`;
+    row.addEventListener('click', () => {
       window.open(getReaderUrl(book), '_blank');
     });
 
-    const title = document.createElement('h3');
-    title.className = 'card-title';
+    const main = document.createElement('div');
+    main.className = 'row-main';
+    const dot = document.createElement('span');
+    dot.className = `status-dot dot-${book.status}`;
+    dot.title = book.status;
+    const title = document.createElement('span');
+    title.className = 'row-title';
     title.textContent = book.title;
+    title.title = book.fileName;
+    main.append(dot, title);
 
-    const badge = document.createElement('span');
-    badge.className = `badge badge-${book.status}`;
-    badge.textContent = book.status;
-
-    top.append(title, badge);
-
-    const meta = document.createElement('div');
-    meta.className = 'card-meta';
-    const pageInfo = document.createElement('span');
-    if (book.format === 'pdf' && isPdfLocation(book.location) && book.totalPages > 0) {
-      pageInfo.textContent = `Page ${book.location.page} of ${book.totalPages} · ${pct}%`;
-    } else {
-      pageInfo.textContent = formatBytes(book.fileSize);
-    }
-    const timeInfo = document.createElement('span');
-    timeInfo.textContent = formatRelativeTime(book.lastReadAt);
-    meta.append(pageInfo, timeInfo);
-
+    const prog = document.createElement('div');
+    prog.className = 'row-progress';
     const track = document.createElement('div');
-    track.className = 'progress-track';
+    track.className = 'mini-track';
     const fill = document.createElement('div');
-    fill.className = `progress-fill${book.status === 'finished' ? ' done' : ''}`;
+    fill.className = `mini-fill${book.status === 'finished' ? ' done' : ''}`;
     fill.style.width = `${pct}%`;
     track.appendChild(fill);
+    const progText = document.createElement('span');
+    if (book.format === 'pdf' && isPdfLocation(book.location) && book.totalPages > 0) {
+      progText.textContent = `${book.location.page}/${book.totalPages} (${pct}%)`;
+    } else {
+      progText.textContent = book.status === 'finished' ? '100%' : '—';
+    }
+    prog.append(track, progText);
+
+    const size = document.createElement('span');
+    size.className = 'row-size';
+    size.textContent = formatBytes(book.fileSize);
+
+    const time = document.createElement('span');
+    time.className = 'row-time';
+    time.textContent = formatRelativeTime(book.lastReadAt);
 
     const actions = document.createElement('div');
-    actions.className = 'card-actions';
-
-    const openBtn = document.createElement('button');
-    openBtn.className = 'btn-sm open';
-    openBtn.type = 'button';
-    openBtn.textContent = book.status === 'reading' ? 'Resume' : 'Open';
-    openBtn.addEventListener('click', () => {
-      window.open(getReaderUrl(book), '_blank');
-    });
-
-    const right = document.createElement('div');
-    right.className = 'card-actions-right';
+    actions.className = 'row-actions';
+    actions.addEventListener('click', (e) => e.stopPropagation());
 
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'btn-sm';
+    toggleBtn.className = 'btn-row';
     toggleBtn.type = 'button';
-    toggleBtn.textContent = book.status === 'finished' ? 'Mark Reading' : 'Mark Done';
+    toggleBtn.textContent = book.status === 'finished' ? 'Reopen' : 'Done';
     toggleBtn.addEventListener('click', async () => {
       const nextStatus: ReadingStatus = book.status === 'finished' ? 'reading' : 'finished';
       await updateBookProgress(book.id, { status: nextStatus });
@@ -141,27 +213,25 @@ function render(): void {
     });
 
     const delBtn = document.createElement('button');
-    delBtn.className = 'btn-sm danger';
+    delBtn.className = 'btn-row danger';
     delBtn.type = 'button';
-    delBtn.textContent = 'Delete';
+    delBtn.textContent = '×';
+    delBtn.title = 'Delete from library';
     delBtn.addEventListener('click', async () => {
       if (!confirm(`Remove "${book.title}" from pdffox?`)) return;
       await deleteBook(book.id);
       await refresh();
     });
 
-    right.append(toggleBtn, delBtn);
-    actions.append(openBtn, right);
-
-    card.append(top, meta, track, actions);
-    gridEl.appendChild(card);
-  }
+    actions.append(toggleBtn, delBtn);
+    row.append(main, prog, size, time, actions);
+    gridEl.appendChild(row);
+  });
 }
 
 async function updateStorageUsageUi(): Promise<void> {
   const { count, bytes } = await getStorageUsage();
-  purgeBtn.textContent =
-    count > 0 ? `Purge Storage (${formatBytes(bytes)})` : 'Purge Storage';
+  purgeBtn.textContent = count > 0 ? `Purge (${formatBytes(bytes)})` : 'Purge';
 }
 
 async function refresh(): Promise<void> {
@@ -175,7 +245,7 @@ async function updatePersistUi(): Promise<void> {
   persistBtn.classList.remove('hidden');
   const isPersisted = await navigator.storage.persisted();
   if (isPersisted) {
-    persistBtn.textContent = 'Storage: Protected';
+    persistBtn.textContent = 'OPFS: Protected';
     persistBtn.className = 'btn btn-persisted';
     persistBtn.title = 'Browser will not automatically evict your PDFs or progress';
   } else {
@@ -192,7 +262,7 @@ async function requestPersistence(silentIfDenied = false): Promise<void> {
   const granted = await navigator.storage.persist();
   await updatePersistUi();
   if (granted) {
-    showBanner('Persistent storage enabled — Firefox will not evict your library.', 5000);
+    showBanner('Persistent storage enabled — browser will not evict your library.', 5000);
   } else if (!silentIfDenied) {
     showBanner(
       'Persistent storage not granted yet. Bookmarking this page or allowing the browser prompt enables it.',
@@ -206,7 +276,7 @@ async function handleFiles(files: FileList | File[]): Promise<void> {
   void requestPersistence(true);
   showBanner('Scanning and hashing PDFs...');
   const res = await ingestPdfFiles(files, (done, total, fileName) => {
-    showBanner(`Importing ${done} / ${total}: ${fileName}`);
+    showBanner(`Importing ${done}/${total}: ${fileName}`);
   });
   await refresh();
   showBanner(
@@ -227,11 +297,15 @@ filesInput.addEventListener('change', () => {
   filesInput.value = '';
 });
 
-searchEl.addEventListener('input', render);
+searchEl.addEventListener('input', () => {
+  selectedIndex = 0;
+  render();
+});
 
 for (const btn of filterButtons) {
   btn.addEventListener('click', () => {
     activeFilter = (btn.dataset.filter as 'all' | ReadingStatus) || 'all';
+    selectedIndex = 0;
     for (const b of filterButtons) b.classList.toggle('active', b === btn);
     render();
   });
@@ -282,30 +356,49 @@ window.addEventListener('drop', (e) => {
   }
 });
 
-// Auto-refresh when reading progress updates in another tab
-window.addEventListener('storage', (event) => {
-  if (event.key === STORAGE_KEY) {
-    persistBtn.addEventListener('click', () => {
-  void requestPersistence(false);
-});
-
-purgeBtn.addEventListener('click', async () => {
-  const { count, bytes } = await getStorageUsage();
-  if (count === 0 && books.length === 0) {
-    showBanner('Browser storage is already empty.', 3000);
+window.addEventListener('keydown', (e) => {
+  const inSearch = document.activeElement === searchEl;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    searchEl.focus();
+    searchEl.select();
     return;
   }
-  const ok = confirm(
-    `Purge ${count} cached PDF(s) (${formatBytes(bytes)}) and clear library metadata from browser storage?\n\nYour original files on disk will not be touched.`
-  );
-  if (!ok) return;
-  const res = await purgeAllStorage();
-  await refresh();
-  showBanner(`Purged ${res.count} cached PDF(s) (${formatBytes(res.bytes)} freed).`, 5000);
+  if (e.key === '/' && !inSearch) {
+    e.preventDefault();
+    searchEl.focus();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (searchEl.value) {
+      searchEl.value = '';
+      render();
+    }
+    searchEl.blur();
+    return;
+  }
+  if (inSearch && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') {
+    return;
+  }
+  if (filteredBooks.length === 0) return;
+
+  if (e.key === 'ArrowDown' || (!inSearch && e.key === 'j')) {
+    e.preventDefault();
+    selectedIndex = Math.min(filteredBooks.length - 1, selectedIndex + 1);
+    updateSelectionUi();
+  } else if (e.key === 'ArrowUp' || (!inSearch && e.key === 'k')) {
+    e.preventDefault();
+    selectedIndex = Math.max(0, selectedIndex - 1);
+    updateSelectionUi();
+  } else if (e.key === 'Enter' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+    e.preventDefault();
+    window.open(getReaderUrl(filteredBooks[selectedIndex]), '_blank');
+  }
 });
 
-void updatePersistUi();
-void refresh();
+window.addEventListener('storage', (event) => {
+  if (event.key === STORAGE_KEY) {
+    void refresh();
   }
 });
 
