@@ -1,3 +1,13 @@
+export const VIM_MODE_KEY = 'pdffox_vim_mode_v1';
+
+export function isVimModeEnabled(): boolean {
+  return window.localStorage.getItem(VIM_MODE_KEY) !== '0';
+}
+
+export function setVimModeEnabled(enabled: boolean): void {
+  window.localStorage.setItem(VIM_MODE_KEY, enabled ? '1' : '0');
+}
+
 export interface VimBinding {
   key: string;
   desc: string;

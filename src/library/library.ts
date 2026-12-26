@@ -11,7 +11,12 @@ import {
   updateBookProgress,
 } from '../storage/library';
 import { BookRecord, ReadingStatus, computeProgressPercent, isPdfLocation } from '../types/book';
-import { createVimHelpModal } from '../utils/vim-help';
+import {
+  VIM_MODE_KEY,
+  createVimHelpModal,
+  isVimModeEnabled,
+  setVimModeEnabled,
+} from '../utils/vim-help';
 
 const gridEl = document.getElementById('grid') as HTMLElement;
 const listHeaderEl = document.getElementById('list-header') as HTMLElement;
@@ -27,6 +32,8 @@ const exportBtn = document.getElementById('export-btn') as HTMLButtonElement;
 const importStateInput = document.getElementById('import-state-input') as HTMLInputElement;
 const persistBtn = document.getElementById('persist-btn') as HTMLButtonElement;
 const purgeBtn = document.getElementById('purge-btn') as HTMLButtonElement;
+const vimBtn = document.getElementById('vim-btn') as HTMLButtonElement;
+const kbdFooter = document.getElementById('kbd-footer') as HTMLElement;
 const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
 
 let books: BookRecord[] = [];
@@ -374,10 +381,25 @@ const vimHelp = createVimHelpModal('Library Vim Bindings', [
   { key: 'Esc', desc: 'Clear search / close' },
 ]);
 
+function syncVimUi(): void {
+  const on = isVimModeEnabled();
+  vimBtn.textContent = on ? 'Vim: ON' : 'Vim: OFF';
+  vimBtn.style.borderColor = on ? 'rgba(249, 115, 22, 0.45)' : '';
+  vimBtn.style.color = on ? '#fb923c' : '';
+  kbdFooter.classList.toggle('hidden', !on);
+  if (!on) vimHelp.close();
+}
+
+vimBtn.addEventListener('click', () => {
+  setVimModeEnabled(!isVimModeEnabled());
+  syncVimUi();
+});
+
 let lastGTime = 0;
 
 window.addEventListener('keydown', (e) => {
   const inSearch = document.activeElement === searchEl;
+  const vimOn = isVimModeEnabled();
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     vimHelp.close();
@@ -385,12 +407,12 @@ window.addEventListener('keydown', (e) => {
     searchEl.select();
     return;
   }
-  if (e.key === '?' && !inSearch) {
+  if (vimOn && e.key === '?' && !inSearch) {
     e.preventDefault();
     vimHelp.toggle();
     return;
   }
-  if (e.key === '/' && !inSearch) {
+  if (vimOn && e.key === '/' && !inSearch) {
     e.preventDefault();
     vimHelp.close();
     searchEl.focus();
@@ -413,7 +435,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (!inSearch && ['1', '2', '3', '4'].includes(e.key)) {
+  if (vimOn && !inSearch && ['1', '2', '3', '4'].includes(e.key)) {
     const idx = Number.parseInt(e.key, 10) - 1;
     filterButtons[idx]?.click();
     return;
@@ -421,20 +443,20 @@ window.addEventListener('keydown', (e) => {
 
   if (filteredBooks.length === 0) return;
 
-  if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+  if (vimOn && e.ctrlKey && e.key.toLowerCase() === 'd') {
     e.preventDefault();
     selectedIndex = Math.min(filteredBooks.length - 1, Math.max(0, selectedIndex) + 8);
     updateSelectionUi();
     return;
   }
-  if (e.ctrlKey && e.key.toLowerCase() === 'u') {
+  if (vimOn && e.ctrlKey && e.key.toLowerCase() === 'u') {
     e.preventDefault();
     selectedIndex = Math.max(0, (selectedIndex < 0 ? 0 : selectedIndex) - 8);
     updateSelectionUi();
     return;
   }
 
-  if (!inSearch && e.key === 'g') {
+  if (vimOn && !inSearch && e.key === 'g') {
     const now = Date.now();
     if (now - lastGTime < 500) {
       selectedIndex = 0;
@@ -445,33 +467,33 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (!inSearch && e.key === 'G') {
+  if (vimOn && !inSearch && e.key === 'G') {
     selectedIndex = filteredBooks.length - 1;
     updateSelectionUi();
     return;
   }
 
-  if (e.key === 'ArrowDown' || (!inSearch && e.key === 'j')) {
+  if (e.key === 'ArrowDown' || (vimOn && !inSearch && e.key === 'j')) {
     e.preventDefault();
     selectedIndex = Math.min(filteredBooks.length - 1, selectedIndex + 1);
     updateSelectionUi();
-  } else if (e.key === 'ArrowUp' || (!inSearch && e.key === 'k')) {
+  } else if (e.key === 'ArrowUp' || (vimOn && !inSearch && e.key === 'k')) {
     e.preventDefault();
     selectedIndex = Math.max(0, selectedIndex - 1);
     updateSelectionUi();
   } else if (
-    (e.key === 'Enter' || (!inSearch && (e.key === 'o' || e.key === 'l'))) &&
+    (e.key === 'Enter' || (vimOn && !inSearch && (e.key === 'o' || e.key === 'l'))) &&
     selectedIndex >= 0 &&
     filteredBooks[selectedIndex]
   ) {
     e.preventDefault();
     window.open(getReaderUrl(filteredBooks[selectedIndex]), '_blank');
-  } else if (!inSearch && e.key === 'd' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+  } else if (vimOn && !inSearch && e.key === 'd' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
     e.preventDefault();
     const book = filteredBooks[selectedIndex];
     const nextStatus: ReadingStatus = book.status === 'finished' ? 'reading' : 'finished';
     void updateBookProgress(book.id, { status: nextStatus }).then(() => refresh());
-  } else if (!inSearch && e.key === 'x' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+  } else if (vimOn && !inSearch && e.key === 'x' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
     e.preventDefault();
     const book = filteredBooks[selectedIndex];
     if (confirm(`Remove "${book.title}" from pdffox?`)) {
@@ -483,6 +505,8 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('storage', (event) => {
   if (event.key === STORAGE_KEY) {
     void refresh();
+  } else if (event.key === VIM_MODE_KEY) {
+    syncVimUi();
   }
 });
 
@@ -505,5 +529,6 @@ purgeBtn.addEventListener('click', async () => {
   showBanner(`Purged ${res.count} cached PDF(s) (${formatBytes(res.bytes)} freed).`, 5000);
 });
 
+syncVimUi();
 void updatePersistUi();
 void refresh();

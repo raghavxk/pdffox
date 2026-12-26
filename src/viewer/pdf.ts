@@ -11,7 +11,12 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 import { getBook, updateBookProgress } from '../storage/library';
 import { getBookFile } from '../storage/opfs';
 import { BookRecord, PdfLocation, isPdfLocation } from '../types/book';
-import { createVimHelpModal } from '../utils/vim-help';
+import {
+  VIM_MODE_KEY,
+  createVimHelpModal,
+  isVimModeEnabled,
+  setVimModeEnabled,
+} from '../utils/vim-help';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -35,6 +40,7 @@ const zoomInBtn = document.getElementById('zoom-in') as HTMLButtonElement;
 const zoomOutBtn = document.getElementById('zoom-out') as HTMLButtonElement;
 const toggleFindBtn = document.getElementById('toggle-find') as HTMLButtonElement;
 const toggleNightBtn = document.getElementById('toggle-night') as HTMLButtonElement;
+const toggleVimBtn = document.getElementById('toggle-vim') as HTMLButtonElement;
 const toggleDoneBtn = document.getElementById('toggle-done') as HTMLButtonElement;
 const findBar = document.getElementById('find-bar') as HTMLDivElement;
 const findInput = document.getElementById('find-input') as HTMLInputElement;
@@ -438,9 +444,27 @@ const vimHelp = createVimHelpModal('PDF Vim Bindings', [
   { key: 'Esc / ?', desc: 'Close overlays / toggle help' },
 ]);
 
+function syncVimUi(): void {
+  const on = isVimModeEnabled();
+  toggleVimBtn.classList.toggle('active', on);
+  if (!on) vimHelp.close();
+}
+
+toggleVimBtn.addEventListener('click', () => {
+  setVimModeEnabled(!isVimModeEnabled());
+  syncVimUi();
+});
+
+syncVimUi();
+
+window.addEventListener('storage', (e) => {
+  if (e.key === VIM_MODE_KEY) syncVimUi();
+});
+
 let lastGTime = 0;
 
 window.addEventListener('keydown', (e) => {
+  const vimOn = isVimModeEnabled();
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
     vimHelp.close();
@@ -459,7 +483,7 @@ window.addEventListener('keydown', (e) => {
     }
   }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-  if (e.key === '?') {
+  if (vimOn && e.key === '?') {
     e.preventDefault();
     vimHelp.toggle();
     return;
@@ -468,22 +492,22 @@ window.addEventListener('keydown', (e) => {
 
   const findOpen = !findBar.classList.contains('hidden') && Boolean(findInput.value);
 
-  if (e.key === '/') {
+  if (vimOn && e.key === '/') {
     e.preventDefault();
     openFindBar();
-  } else if (e.key === 'j') {
+  } else if (vimOn && e.key === 'j') {
     e.preventDefault();
     container.scrollBy({ top: 90, behavior: 'smooth' });
-  } else if (e.key === 'k') {
+  } else if (vimOn && e.key === 'k') {
     e.preventDefault();
     container.scrollBy({ top: -90, behavior: 'smooth' });
-  } else if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+  } else if (vimOn && e.ctrlKey && e.key.toLowerCase() === 'd') {
     e.preventDefault();
     container.scrollBy({ top: Math.round(container.clientHeight * 0.55), behavior: 'smooth' });
-  } else if (e.ctrlKey && e.key.toLowerCase() === 'u') {
+  } else if (vimOn && e.ctrlKey && e.key.toLowerCase() === 'u') {
     e.preventDefault();
     container.scrollBy({ top: -Math.round(container.clientHeight * 0.55), behavior: 'smooth' });
-  } else if (e.key === 'g') {
+  } else if (vimOn && e.key === 'g') {
     const now = Date.now();
     if (now - lastGTime < 500) {
       pdfViewer.currentPageNumber = 1;
@@ -491,27 +515,27 @@ window.addEventListener('keydown', (e) => {
     } else {
       lastGTime = now;
     }
-  } else if (e.key === 'G') {
+  } else if (vimOn && e.key === 'G') {
     pdfViewer.currentPageNumber = pdfDoc.numPages;
-  } else if (findOpen && e.key === 'n') {
+  } else if (vimOn && findOpen && e.key === 'n') {
     e.preventDefault();
     dispatchFind(false, 'again');
-  } else if (findOpen && e.key === 'N') {
+  } else if (vimOn && findOpen && e.key === 'N') {
     e.preventDefault();
     dispatchFind(true, 'again');
-  } else if (e.key === 'ArrowRight' || e.key === 'l' || e.key === 'n') {
+  } else if (e.key === 'ArrowRight' || (vimOn && (e.key === 'l' || e.key === 'n'))) {
     if (pdfViewer.currentPageNumber < pdfDoc.numPages) pdfViewer.currentPageNumber += 1;
-  } else if (e.key === 'ArrowLeft' || e.key === 'h' || e.key === 'p') {
+  } else if (e.key === 'ArrowLeft' || (vimOn && (e.key === 'h' || e.key === 'p'))) {
     if (pdfViewer.currentPageNumber > 1) pdfViewer.currentPageNumber -= 1;
   } else if (e.key === '=' || e.key === '+') {
     pdfViewer.currentScale = Math.min(4, pdfViewer.currentScale * 1.15);
   } else if (e.key === '-') {
     pdfViewer.currentScale = Math.max(0.25, pdfViewer.currentScale / 1.15);
-  } else if (e.key === '0') {
+  } else if (vimOn && e.key === '0') {
     pdfViewer.currentScaleValue = 'page-width';
-  } else if (e.key === 'o') {
+  } else if (vimOn && e.key === 'o') {
     outlineBtn.click();
-  } else if (e.key === 't') {
+  } else if (vimOn && e.key === 't') {
     if (toolbarEl.classList.contains('auto-hidden')) {
       showToolbarTemporarily();
     } else {

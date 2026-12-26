@@ -3,7 +3,12 @@ import ePub, { Book, NavItem, Rendition } from 'epubjs';
 import { getBook, updateBookProgress } from '../storage/library';
 import { getBookFile } from '../storage/opfs';
 import { BookRecord, EpubLocation, isPdfLocation } from '../types/book';
-import { createVimHelpModal } from '../utils/vim-help';
+import {
+  VIM_MODE_KEY,
+  createVimHelpModal,
+  isVimModeEnabled,
+  setVimModeEnabled,
+} from '../utils/vim-help';
 
 const NIGHT_MODE_KEY = 'pdffox_night_mode_v1';
 const FONT_SIZE_KEY = 'pdffox_epub_font_pct_v1';
@@ -24,6 +29,7 @@ const edgeNextBtn = document.getElementById('edge-next') as HTMLButtonElement;
 const fontDecBtn = document.getElementById('font-dec') as HTMLButtonElement;
 const fontIncBtn = document.getElementById('font-inc') as HTMLButtonElement;
 const toggleNightBtn = document.getElementById('toggle-night') as HTMLButtonElement;
+const toggleVimBtn = document.getElementById('toggle-vim') as HTMLButtonElement;
 const toggleDoneBtn = document.getElementById('toggle-done') as HTMLButtonElement;
 const errorBox = document.getElementById('error-box') as HTMLDivElement;
 
@@ -318,21 +324,39 @@ const vimHelp = createVimHelpModal('EPUB Vim Bindings', [
   { key: 'Esc / ?', desc: 'Close / toggle help' },
 ]);
 
+function syncVimUi(): void {
+  const on = isVimModeEnabled();
+  toggleVimBtn.classList.toggle('active', on);
+  if (!on) vimHelp.close();
+}
+
+toggleVimBtn.addEventListener('click', () => {
+  setVimModeEnabled(!isVimModeEnabled());
+  syncVimUi();
+});
+
+syncVimUi();
+
+window.addEventListener('storage', (e) => {
+  if (e.key === VIM_MODE_KEY) syncVimUi();
+});
+
 let lastGTime = 0;
 
 function handleVimKey(e: KeyboardEvent): void {
+  const vimOn = isVimModeEnabled();
   if (e.key === 'Escape' && vimHelp.isOpen()) {
     vimHelp.close();
     return;
   }
-  if (e.key === '?') {
+  if (vimOn && e.key === '?') {
     e.preventDefault();
     vimHelp.toggle();
     return;
   }
   if (vimHelp.isOpen()) return;
 
-  if (e.key === 'g') {
+  if (vimOn && e.key === 'g') {
     const now = Date.now();
     if (now - lastGTime < 500) {
       void rendition?.display(0);
@@ -342,26 +366,29 @@ function handleVimKey(e: KeyboardEvent): void {
     }
     return;
   }
-  if (e.key === 'G' && epubBook) {
+  if (vimOn && e.key === 'G' && epubBook) {
     const spine = epubBook.spine as unknown as { last?: () => { href?: string } };
     const last = spine.last?.();
     if (last?.href) void rendition?.display(last.href);
     return;
   }
 
-  if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'l' || e.key === 'n') {
+  if (e.key === 'ArrowRight' || (vimOn && (e.key === 'j' || e.key === 'l' || e.key === 'n'))) {
     void rendition?.next();
-  } else if (e.key === 'ArrowLeft' || e.key === 'k' || e.key === 'h' || e.key === 'p') {
+  } else if (
+    e.key === 'ArrowLeft' ||
+    (vimOn && (e.key === 'k' || e.key === 'h' || e.key === 'p'))
+  ) {
     void rendition?.prev();
   } else if (e.key === '=' || e.key === '+') {
     applyFontSize(fontPct + 10);
   } else if (e.key === '-') {
     applyFontSize(fontPct - 10);
-  } else if (e.key === '0') {
+  } else if (vimOn && e.key === '0') {
     applyFontSize(100);
-  } else if (e.key === 'o') {
+  } else if (vimOn && e.key === 'o') {
     outlineBtn.click();
-  } else if (e.key === 't') {
+  } else if (vimOn && e.key === 't') {
     if (toolbarEl.classList.contains('auto-hidden')) {
       showToolbarTemporarily();
     } else {
