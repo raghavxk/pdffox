@@ -1,6 +1,12 @@
 import { BookLocation, BookRecord, ReadingStatus } from '../types/book';
 import { hashFile } from './hash';
-import { deleteBookFile, getBookFile, saveBookFile } from './opfs';
+import {
+  deleteBookFile,
+  getBookFile,
+  getOpfsUsage,
+  purgeAllBookFiles,
+  saveBookFile,
+} from './opfs';
 
 export const STORAGE_KEY = 'pdffox_books_v1';
 
@@ -132,6 +138,16 @@ export async function deleteBook(id: string): Promise<void> {
   delete map[id];
   writeBooksMap(map);
   await deleteBookFile(id);
+}
+
+export async function getStorageUsage(): Promise<{ count: number; bytes: number }> {
+  return getOpfsUsage();
+}
+
+export async function purgeAllStorage(): Promise<{ count: number; bytes: number }> {
+  const res = await purgeAllBookFiles();
+  window.localStorage.removeItem(STORAGE_KEY);
+  return res;
 }
 
 export async function exportLibraryJson(): Promise<string> {

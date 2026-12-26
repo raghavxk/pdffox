@@ -4,8 +4,10 @@ import {
   exportLibraryJson,
   getAllBooks,
   getReaderUrl,
+  getStorageUsage,
   importProgressJson,
   ingestPdfFiles,
+  purgeAllStorage,
   updateBookProgress,
 } from '../storage/library';
 import { BookRecord, ReadingStatus, computeProgressPercent, isPdfLocation } from '../types/book';
@@ -21,6 +23,7 @@ const filesInput = document.getElementById('files-input') as HTMLInputElement;
 const exportBtn = document.getElementById('export-btn') as HTMLButtonElement;
 const importStateInput = document.getElementById('import-state-input') as HTMLInputElement;
 const persistBtn = document.getElementById('persist-btn') as HTMLButtonElement;
+const purgeBtn = document.getElementById('purge-btn') as HTMLButtonElement;
 const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
 
 let books: BookRecord[] = [];
@@ -155,9 +158,16 @@ function render(): void {
   }
 }
 
+async function updateStorageUsageUi(): Promise<void> {
+  const { count, bytes } = await getStorageUsage();
+  purgeBtn.textContent =
+    count > 0 ? `Purge Storage (${formatBytes(bytes)})` : 'Purge Storage';
+}
+
 async function refresh(): Promise<void> {
   books = await getAllBooks();
   render();
+  void updateStorageUsageUi();
 }
 
 async function updatePersistUi(): Promise<void> {
@@ -279,6 +289,21 @@ window.addEventListener('storage', (event) => {
   void requestPersistence(false);
 });
 
+purgeBtn.addEventListener('click', async () => {
+  const { count, bytes } = await getStorageUsage();
+  if (count === 0 && books.length === 0) {
+    showBanner('Browser storage is already empty.', 3000);
+    return;
+  }
+  const ok = confirm(
+    `Purge ${count} cached PDF(s) (${formatBytes(bytes)}) and clear library metadata from browser storage?\n\nYour original files on disk will not be touched.`
+  );
+  if (!ok) return;
+  const res = await purgeAllStorage();
+  await refresh();
+  showBanner(`Purged ${res.count} cached PDF(s) (${formatBytes(res.bytes)} freed).`, 5000);
+});
+
 void updatePersistUi();
 void refresh();
   }
@@ -286,6 +311,21 @@ void refresh();
 
 persistBtn.addEventListener('click', () => {
   void requestPersistence(false);
+});
+
+purgeBtn.addEventListener('click', async () => {
+  const { count, bytes } = await getStorageUsage();
+  if (count === 0 && books.length === 0) {
+    showBanner('Browser storage is already empty.', 3000);
+    return;
+  }
+  const ok = confirm(
+    `Purge ${count} cached PDF(s) (${formatBytes(bytes)}) and clear library metadata from browser storage?\n\nYour original files on disk will not be touched.`
+  );
+  if (!ok) return;
+  const res = await purgeAllStorage();
+  await refresh();
+  showBanner(`Purged ${res.count} cached PDF(s) (${formatBytes(res.bytes)} freed).`, 5000);
 });
 
 void updatePersistUi();

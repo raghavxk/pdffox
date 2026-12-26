@@ -116,6 +116,18 @@ body {
   cursor: default;
 }
 
+.btn-danger-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.btn-danger-ghost:hover {
+  border-color: var(--red);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
