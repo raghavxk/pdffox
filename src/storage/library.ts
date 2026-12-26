@@ -2,21 +2,23 @@ import { BookLocation, BookRecord, ReadingStatus } from '../types/book';
 import { hashFile } from './hash';
 import { deleteBookFile, getBookFile, saveBookFile } from './opfs';
 
-const STORAGE_KEY = 'pdffox_books_v1';
+export const STORAGE_KEY = 'pdffox_books_v1';
 
 type BooksMap = Record<string, BookRecord>;
 
-async function readBooksMap(): Promise<BooksMap> {
-  const res = await browser.storage.local.get(STORAGE_KEY);
-  const raw = res[STORAGE_KEY];
-  if (raw && typeof raw === 'object') {
-    return raw as BooksMap;
+function readBooksMap(): BooksMap {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as BooksMap) : {};
+  } catch {
+    return {};
   }
-  return {};
 }
 
-async function writeBooksMap(map: BooksMap): Promise<void> {
-  await browser.storage.local.set({ [STORAGE_KEY]: map });
+function writeBooksMap(map: BooksMap): void {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
 }
 
 function titleFromFileName(fileName: string): string {
@@ -28,7 +30,7 @@ export function isPdfFile(file: File): boolean {
 }
 
 export async function getAllBooks(): Promise<BookRecord[]> {
-  const map = await readBooksMap();
+  const map = readBooksMap();
   return Object.values(map).sort((a, b) => {
     const timeA = a.lastReadAt || a.addedAt;
     const timeB = b.lastReadAt || b.addedAt;
@@ -37,7 +39,7 @@ export async function getAllBooks(): Promise<BookRecord[]> {
 }
 
 export async function getBook(id: string): Promise<BookRecord | null> {
-  const map = await readBooksMap();
+  const map = readBooksMap();
   return map[id] ?? null;
 }
 
@@ -51,7 +53,7 @@ export async function updateBookProgress(
     title?: string;
   }
 ): Promise<BookRecord | null> {
-  const map = await readBooksMap();
+  const map = readBooksMap();
   const existing = map[id];
   if (!existing) return null;
 
@@ -60,7 +62,7 @@ export async function updateBookProgress(
     ...patch,
   };
   map[id] = updated;
-  await writeBooksMap(map);
+  writeBooksMap(map);
   return updated;
 }
 
@@ -78,7 +80,7 @@ export async function ingestPdfFiles(
   const result: IngestResult = { added: 0, skipped: 0, failed: 0 };
   if (pdfs.length === 0) return result;
 
-  const map = await readBooksMap();
+  const map = readBooksMap();
   const now = Date.now();
 
   for (let i = 0; i < pdfs.length; i++) {
@@ -121,14 +123,15 @@ export async function ingestPdfFiles(
     }
   }
 
-  await writeBooksMap(map);
+  writeBooksMap(map);
   return result;
 }
 
 export async function deleteBook(id: string): Promise<void> {
-  const map = await readBooksMap();
+  const map = readBooksMap();
   delete map[id];
-  await Promise.all([writeBooksMap(map), deleteBookFile(id)]);
+  writeBooksMap(map);
+  await deleteBookFile(id);
 }
 
 export async function exportLibraryJson(): Promise<string> {
@@ -141,7 +144,7 @@ export async function importProgressJson(jsonText: string): Promise<number> {
   if (!Array.isArray(parsed.books)) {
     throw new Error('Invalid backup format: missing books array');
   }
-  const map = await readBooksMap();
+  const map = readBooksMap();
   let updated = 0;
   for (const incoming of parsed.books) {
     if (!incoming?.id || !map[incoming.id]) continue;
@@ -154,11 +157,11 @@ export async function importProgressJson(jsonText: string): Promise<number> {
     };
     updated++;
   }
-  await writeBooksMap(map);
+  writeBooksMap(map);
   return updated;
 }
 
 export function getReaderUrl(book: BookRecord): string {
-  const path = book.format === 'epub' ? 'viewer/epub.html' : 'viewer/pdf.html';
-  return browser.runtime.getURL(`${path}?id=${encodeURIComponent(book.id)}`);
+  const page = book.format === 'epub' ? 'viewer/epub.html' : 'viewer/pdf.html';
+  return `./${page}?id=${encodeURIComponent(book.id)}`;
 }

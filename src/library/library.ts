@@ -1,4 +1,5 @@
 import {
+  STORAGE_KEY,
   deleteBook,
   exportLibraryJson,
   getAllBooks,
@@ -239,8 +240,8 @@ window.addEventListener('drop', (e) => {
 });
 
 // Auto-refresh when reading progress updates in another tab
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.pdffox_books_v1) {
+window.addEventListener('storage', (event) => {
+  if (event.key === STORAGE_KEY) {
     void refresh();
   }
 });

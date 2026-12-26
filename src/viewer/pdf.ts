@@ -212,7 +212,7 @@ async function init(): Promise<void> {
 
 backBtn.addEventListener('click', async () => {
   await flushProgress();
-  window.location.href = browser.runtime.getURL('library/library.html');
+  window.location.href = '../';
 });
 
 outlineBtn.addEventListener('click', () => {
