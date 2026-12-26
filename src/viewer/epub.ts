@@ -3,6 +3,7 @@ import ePub, { Book, NavItem, Rendition } from 'epubjs';
 import { getBook, updateBookProgress } from '../storage/library';
 import { getBookFile } from '../storage/opfs';
 import { BookRecord, EpubLocation, isPdfLocation } from '../types/book';
+import { createVimHelpModal } from '../utils/vim-help';
 
 const NIGHT_MODE_KEY = 'pdffox_night_mode_v1';
 const FONT_SIZE_KEY = 'pdffox_epub_font_pct_v1';
@@ -225,10 +226,7 @@ async function init(): Promise<void> {
     scheduleSave();
   });
 
-  rendition.on('keyup', (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight' || e.key === 'n') void rendition?.next();
-    else if (e.key === 'ArrowLeft' || e.key === 'p') void rendition?.prev();
-  });
+  rendition.on('keydown', handleVimKey);
 
   await rendition.display(savedLoc.cfi || undefined);
   isRestored = true;
@@ -311,15 +309,58 @@ window.addEventListener('pagehide', () => {
   void flushProgress();
 });
 
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight' || e.key === 'n') {
+const vimHelp = createVimHelpModal('EPUB Vim Bindings', [
+  { key: 'j / l / →', desc: 'Next page' },
+  { key: 'k / h / ←', desc: 'Previous page' },
+  { key: 'gg / G', desc: 'Jump to start / end of book' },
+  { key: '+ / - / 0', desc: 'Font size larger / smaller / 100%' },
+  { key: 'o / t', desc: 'Toggle TOC / floating toolbar' },
+  { key: 'Esc / ?', desc: 'Close / toggle help' },
+]);
+
+let lastGTime = 0;
+
+function handleVimKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && vimHelp.isOpen()) {
+    vimHelp.close();
+    return;
+  }
+  if (e.key === '?') {
+    e.preventDefault();
+    vimHelp.toggle();
+    return;
+  }
+  if (vimHelp.isOpen()) return;
+
+  if (e.key === 'g') {
+    const now = Date.now();
+    if (now - lastGTime < 500) {
+      void rendition?.display(0);
+      lastGTime = 0;
+    } else {
+      lastGTime = now;
+    }
+    return;
+  }
+  if (e.key === 'G' && epubBook) {
+    const spine = epubBook.spine as unknown as { last?: () => { href?: string } };
+    const last = spine.last?.();
+    if (last?.href) void rendition?.display(last.href);
+    return;
+  }
+
+  if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'l' || e.key === 'n') {
     void rendition?.next();
-  } else if (e.key === 'ArrowLeft' || e.key === 'p') {
+  } else if (e.key === 'ArrowLeft' || e.key === 'k' || e.key === 'h' || e.key === 'p') {
     void rendition?.prev();
   } else if (e.key === '=' || e.key === '+') {
     applyFontSize(fontPct + 10);
   } else if (e.key === '-') {
     applyFontSize(fontPct - 10);
+  } else if (e.key === '0') {
+    applyFontSize(100);
+  } else if (e.key === 'o') {
+    outlineBtn.click();
   } else if (e.key === 't') {
     if (toolbarEl.classList.contains('auto-hidden')) {
       showToolbarTemporarily();
@@ -327,7 +368,9 @@ window.addEventListener('keydown', (e) => {
       toolbarEl.classList.add('auto-hidden');
     }
   }
-});
+}
+
+window.addEventListener('keydown', handleVimKey);
 
 void init().catch((err) => {
   console.error('pdffox epub error:', err);

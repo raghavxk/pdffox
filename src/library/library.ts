@@ -11,6 +11,7 @@ import {
   updateBookProgress,
 } from '../storage/library';
 import { BookRecord, ReadingStatus, computeProgressPercent, isPdfLocation } from '../types/book';
+import { createVimHelpModal } from '../utils/vim-help';
 
 const gridEl = document.getElementById('grid') as HTMLElement;
 const listHeaderEl = document.getElementById('list-header') as HTMLElement;
@@ -361,20 +362,45 @@ window.addEventListener('drop', (e) => {
   }
 });
 
+const vimHelp = createVimHelpModal('Library Vim Bindings', [
+  { key: 'j / k or ↓ / ↑', desc: 'Move selection down / up' },
+  { key: 'Ctrl+d / Ctrl+u', desc: 'Jump half page down / up' },
+  { key: 'gg / G', desc: 'Jump to top / bottom' },
+  { key: 'Enter / o / l', desc: 'Open selected book' },
+  { key: 'd', desc: 'Toggle Done / Reopen' },
+  { key: 'x', desc: 'Delete selected book' },
+  { key: '1 2 3 4', desc: 'All / Reading / Queued / Finished' },
+  { key: '/ or ⌘K', desc: 'Filter books' },
+  { key: 'Esc', desc: 'Clear search / close' },
+]);
+
+let lastGTime = 0;
+
 window.addEventListener('keydown', (e) => {
   const inSearch = document.activeElement === searchEl;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
+    vimHelp.close();
     searchEl.focus();
     searchEl.select();
     return;
   }
+  if (e.key === '?' && !inSearch) {
+    e.preventDefault();
+    vimHelp.toggle();
+    return;
+  }
   if (e.key === '/' && !inSearch) {
     e.preventDefault();
+    vimHelp.close();
     searchEl.focus();
     return;
   }
   if (e.key === 'Escape') {
+    if (vimHelp.isOpen()) {
+      vimHelp.close();
+      return;
+    }
     if (searchEl.value) {
       searchEl.value = '';
       render();
@@ -382,10 +408,48 @@ window.addEventListener('keydown', (e) => {
     searchEl.blur();
     return;
   }
+  if (vimHelp.isOpen()) return;
   if (inSearch && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') {
     return;
   }
+
+  if (!inSearch && ['1', '2', '3', '4'].includes(e.key)) {
+    const idx = Number.parseInt(e.key, 10) - 1;
+    filterButtons[idx]?.click();
+    return;
+  }
+
   if (filteredBooks.length === 0) return;
+
+  if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    selectedIndex = Math.min(filteredBooks.length - 1, Math.max(0, selectedIndex) + 8);
+    updateSelectionUi();
+    return;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === 'u') {
+    e.preventDefault();
+    selectedIndex = Math.max(0, (selectedIndex < 0 ? 0 : selectedIndex) - 8);
+    updateSelectionUi();
+    return;
+  }
+
+  if (!inSearch && e.key === 'g') {
+    const now = Date.now();
+    if (now - lastGTime < 500) {
+      selectedIndex = 0;
+      updateSelectionUi();
+      lastGTime = 0;
+    } else {
+      lastGTime = now;
+    }
+    return;
+  }
+  if (!inSearch && e.key === 'G') {
+    selectedIndex = filteredBooks.length - 1;
+    updateSelectionUi();
+    return;
+  }
 
   if (e.key === 'ArrowDown' || (!inSearch && e.key === 'j')) {
     e.preventDefault();
@@ -395,9 +459,24 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     selectedIndex = Math.max(0, selectedIndex - 1);
     updateSelectionUi();
-  } else if (e.key === 'Enter' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+  } else if (
+    (e.key === 'Enter' || (!inSearch && (e.key === 'o' || e.key === 'l'))) &&
+    selectedIndex >= 0 &&
+    filteredBooks[selectedIndex]
+  ) {
     e.preventDefault();
     window.open(getReaderUrl(filteredBooks[selectedIndex]), '_blank');
+  } else if (!inSearch && e.key === 'd' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+    e.preventDefault();
+    const book = filteredBooks[selectedIndex];
+    const nextStatus: ReadingStatus = book.status === 'finished' ? 'reading' : 'finished';
+    void updateBookProgress(book.id, { status: nextStatus }).then(() => refresh());
+  } else if (!inSearch && e.key === 'x' && selectedIndex >= 0 && filteredBooks[selectedIndex]) {
+    e.preventDefault();
+    const book = filteredBooks[selectedIndex];
+    if (confirm(`Remove "${book.title}" from pdffox?`)) {
+      void deleteBook(book.id).then(() => refresh());
+    }
   }
 });
 

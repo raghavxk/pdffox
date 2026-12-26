@@ -11,6 +11,7 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 import { getBook, updateBookProgress } from '../storage/library';
 import { getBookFile } from '../storage/opfs';
 import { BookRecord, PdfLocation, isPdfLocation } from '../types/book';
+import { createVimHelpModal } from '../utils/vim-help';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -426,28 +427,90 @@ window.addEventListener('pagehide', () => {
   void flushProgress();
 });
 
+const vimHelp = createVimHelpModal('PDF Vim Bindings', [
+  { key: 'j / k', desc: 'Scroll down / up' },
+  { key: 'Ctrl+d / Ctrl+u', desc: 'Scroll half page down / up' },
+  { key: 'h / l or ← / →', desc: 'Previous / next page' },
+  { key: 'gg / G', desc: 'First / last page' },
+  { key: '/ or ⌘F', desc: 'Find in PDF (n / N next / prev)' },
+  { key: '+ / - / 0', desc: 'Zoom in / out / fit width' },
+  { key: 'o / t', desc: 'Toggle TOC / floating toolbar' },
+  { key: 'Esc / ?', desc: 'Close overlays / toggle help' },
+]);
+
+let lastGTime = 0;
+
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
+    vimHelp.close();
     openFindBar();
     return;
   }
-  if (e.key === 'Escape' && !findBar.classList.contains('hidden')) {
-    e.preventDefault();
-    closeFindBar();
-    return;
+  if (e.key === 'Escape') {
+    if (vimHelp.isOpen()) {
+      vimHelp.close();
+      return;
+    }
+    if (!findBar.classList.contains('hidden')) {
+      e.preventDefault();
+      closeFindBar();
+      return;
+    }
   }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-  if (!pdfViewer || !pdfDoc) return;
+  if (e.key === '?') {
+    e.preventDefault();
+    vimHelp.toggle();
+    return;
+  }
+  if (vimHelp.isOpen() || !pdfViewer || !pdfDoc) return;
 
-  if (e.key === 'ArrowRight' || e.key === 'n') {
+  const findOpen = !findBar.classList.contains('hidden') && Boolean(findInput.value);
+
+  if (e.key === '/') {
+    e.preventDefault();
+    openFindBar();
+  } else if (e.key === 'j') {
+    e.preventDefault();
+    container.scrollBy({ top: 90, behavior: 'smooth' });
+  } else if (e.key === 'k') {
+    e.preventDefault();
+    container.scrollBy({ top: -90, behavior: 'smooth' });
+  } else if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    container.scrollBy({ top: Math.round(container.clientHeight * 0.55), behavior: 'smooth' });
+  } else if (e.ctrlKey && e.key.toLowerCase() === 'u') {
+    e.preventDefault();
+    container.scrollBy({ top: -Math.round(container.clientHeight * 0.55), behavior: 'smooth' });
+  } else if (e.key === 'g') {
+    const now = Date.now();
+    if (now - lastGTime < 500) {
+      pdfViewer.currentPageNumber = 1;
+      lastGTime = 0;
+    } else {
+      lastGTime = now;
+    }
+  } else if (e.key === 'G') {
+    pdfViewer.currentPageNumber = pdfDoc.numPages;
+  } else if (findOpen && e.key === 'n') {
+    e.preventDefault();
+    dispatchFind(false, 'again');
+  } else if (findOpen && e.key === 'N') {
+    e.preventDefault();
+    dispatchFind(true, 'again');
+  } else if (e.key === 'ArrowRight' || e.key === 'l' || e.key === 'n') {
     if (pdfViewer.currentPageNumber < pdfDoc.numPages) pdfViewer.currentPageNumber += 1;
-  } else if (e.key === 'ArrowLeft' || e.key === 'p') {
+  } else if (e.key === 'ArrowLeft' || e.key === 'h' || e.key === 'p') {
     if (pdfViewer.currentPageNumber > 1) pdfViewer.currentPageNumber -= 1;
   } else if (e.key === '=' || e.key === '+') {
     pdfViewer.currentScale = Math.min(4, pdfViewer.currentScale * 1.15);
   } else if (e.key === '-') {
     pdfViewer.currentScale = Math.max(0.25, pdfViewer.currentScale / 1.15);
+  } else if (e.key === '0') {
+    pdfViewer.currentScaleValue = 'page-width';
+  } else if (e.key === 'o') {
+    outlineBtn.click();
   } else if (e.key === 't') {
     if (toolbarEl.classList.contains('auto-hidden')) {
       showToolbarTemporarily();
