@@ -8,7 +8,7 @@ A local-first PDF library and reading-progress tracker web app. Keeps your book 
 
 - **Folder & File Import:** Import a whole PDF directory (`Import Folder`), individual files, or drag-and-drop onto the Library page.
 - **SHA-256 Deduplication:** Files are hashed on import so re-importing your folder skips existing books and preserves reading progress.
-- **Persistent Browser Storage:** PDF binaries live in **OPFS** (Origin Private File System) and reading state lives in `localStorage` (auto-syncing across open tabs).
+- **Persistent Browser Storage:** PDF binaries live in **OPFS** (Origin Private File System) and reading state lives in `localStorage` (auto-syncing across open tabs). Uses `navigator.storage.persist()` (or the **Protect Storage** button) so Firefox marks the origin as persistent and won't automatically evict your library under disk pressure.
 - **Bundled PDF.js Reader:** Restores page, scroll offset, and zoom level on open; debounces saves (400 ms) and flushes on tab hide/close.
 - **Table of Contents & Shortcuts:** Collapsible outline sidebar, `ArrowLeft`/`ArrowRight` (or `p`/`n`) for pages, `+`/`-` for zoom.
 - **Backup & Restore:** Export/import reading progress as JSON from the Library.

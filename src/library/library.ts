@@ -20,6 +20,7 @@ const folderInput = document.getElementById('folder-input') as HTMLInputElement;
 const filesInput = document.getElementById('files-input') as HTMLInputElement;
 const exportBtn = document.getElementById('export-btn') as HTMLButtonElement;
 const importStateInput = document.getElementById('import-state-input') as HTMLInputElement;
+const persistBtn = document.getElementById('persist-btn') as HTMLButtonElement;
 const filterButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
 
 let books: BookRecord[] = [];
@@ -159,8 +160,40 @@ async function refresh(): Promise<void> {
   render();
 }
 
+async function updatePersistUi(): Promise<void> {
+  if (!navigator.storage?.persisted || !navigator.storage?.persist) return;
+  persistBtn.classList.remove('hidden');
+  const isPersisted = await navigator.storage.persisted();
+  if (isPersisted) {
+    persistBtn.textContent = 'Storage: Protected';
+    persistBtn.className = 'btn btn-persisted';
+    persistBtn.title = 'Browser will not automatically evict your PDFs or progress';
+  } else {
+    persistBtn.textContent = 'Protect Storage';
+    persistBtn.className = 'btn btn-ghost';
+    persistBtn.title = 'Ask browser for persistent storage (prevents automatic eviction)';
+  }
+}
+
+async function requestPersistence(silentIfDenied = false): Promise<void> {
+  if (!navigator.storage?.persist) return;
+  const already = await navigator.storage.persisted();
+  if (already) return;
+  const granted = await navigator.storage.persist();
+  await updatePersistUi();
+  if (granted) {
+    showBanner('Persistent storage enabled — Firefox will not evict your library.', 5000);
+  } else if (!silentIfDenied) {
+    showBanner(
+      'Persistent storage not granted yet. Bookmarking this page or allowing the browser prompt enables it.',
+      6000
+    );
+  }
+}
+
 async function handleFiles(files: FileList | File[]): Promise<void> {
   if (!files || files.length === 0) return;
+  void requestPersistence(true);
   showBanner('Scanning and hashing PDFs...');
   const res = await ingestPdfFiles(files, (done, total, fileName) => {
     showBanner(`Importing ${done} / ${total}: ${fileName}`);
@@ -242,8 +275,18 @@ window.addEventListener('drop', (e) => {
 // Auto-refresh when reading progress updates in another tab
 window.addEventListener('storage', (event) => {
   if (event.key === STORAGE_KEY) {
-    void refresh();
+    persistBtn.addEventListener('click', () => {
+  void requestPersistence(false);
+});
+
+void updatePersistUi();
+void refresh();
   }
 });
 
+persistBtn.addEventListener('click', () => {
+  void requestPersistence(false);
+});
+
+void updatePersistUi();
 void refresh();
