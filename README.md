@@ -1,5 +1,7 @@
 # pdffox
 
+> **Note:** This project is AI-generated. I'm a backend engineer who just wanted a quick way to keep track of my local PDFs and where I left off reading across browser restarts, so I hacked this together in 15m for personal use.
+
 A local PDF library and reading-progress tracker for Firefox (MV3). Keeps your book list and exact reading position (`page`, `scrollTop`, `zoom`) across browser restarts without relying on open tabs.
 
 ## Features
